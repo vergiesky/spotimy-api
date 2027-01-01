@@ -263,8 +263,7 @@ Request body:
 
 ```json
 {
-  "name": "My Playlist",
-  "cover_path": "https://example.com/cover.jpg"
+  "name": "My Playlist"
 }
 ```
 
@@ -276,10 +275,17 @@ Success response:
   "playlist": {
     "id": "playlist-id",
     "name": "My Playlist",
-    "cover_path": "https://example.com/cover.jpg",
+    "cover_path": null,
     "total_songs": 0
   }
 }
+```
+
+Notes:
+
+```text
+Field cover_path tidak diterima (400). Untuk memasang cover, buat playlist dulu,
+lalu upload gambar lewat PATCH /playlists/<playlist_id> dengan field cover.
 ```
 
 ### Get Playlist Detail
@@ -488,7 +494,8 @@ Success response:
 Notes:
 
 ```text
-music_ids harus berisi semua music_id yang ada di playlist tersebut.
+music_ids harus berisi semua music_id yang ada di playlist tersebut, tepat satu kali
+(tidak boleh ada duplikat, tidak boleh kurang atau lebih).
 Urutan array music_ids menentukan posisi lagu di playlist.
 ```
 
@@ -497,6 +504,8 @@ Urutan array music_ids menentukan posisi lagu di playlist.
 ```text
 cover_path pada response playlist bisa berisi null, URL eksternal lama,
 atau signed URL Supabase untuk cover yang diupload dari mobile app.
+Hanya file di playlist-covers/<playlist_id>/ yang dibuatkan signed URL;
+path storage lain diabaikan dan dikembalikan sebagai null.
 Signed URL bersifat sementara dan bisa berubah saat data playlist diminta ulang.
 Client cukup memakai nilai cover_path dari response sebagai image URL.
 ```
