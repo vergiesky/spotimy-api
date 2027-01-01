@@ -2,6 +2,7 @@ from uuid import UUID
 
 from flask import Blueprint, jsonify, request
 
+from app.extensions import db
 from app.models import Music
 from app.routes.auth import token_required
 from app.services.storage import create_signed_url
@@ -41,7 +42,7 @@ def get_music_detail(music_id):
     except ValueError:
         return jsonify({"error": "Invalid music id"}), 400
 
-    song = Music.query.get(music_uuid)
+    song = db.session.get(Music, music_uuid)
 
     if not song:
         return jsonify({"error": "Music not found"}), 404
@@ -56,7 +57,7 @@ def get_music_stream_url(current_user, music_id):
     except ValueError:
         return jsonify({"error": "Invalid music id"}), 400
 
-    song = Music.query.get(music_uuid)
+    song = db.session.get(Music, music_uuid)
 
     if not song:
         return jsonify({"error": "Music not found"}), 404

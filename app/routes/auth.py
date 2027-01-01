@@ -4,6 +4,7 @@ from uuid import UUID
 
 import jwt
 from flask import Blueprint, current_app, jsonify, request
+from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
 from app.models import User
@@ -52,7 +53,7 @@ def token_required(view):
         except (jwt.InvalidTokenError, KeyError, ValueError):
             return jsonify({"error": "Invalid token"}), 401
 
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id)
 
         if not user:
             return jsonify({"error": "User not found"}), 401
@@ -102,7 +103,13 @@ def register():
     user.set_password(password)
 
     db.session.add(user)
-    db.session.commit()
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Dua request register bersamaan bisa lolos pengecekan di atas
+        db.session.rollback()
+        return jsonify({"error": "Username or email already exists"}), 409
 
     token = create_access_token(user)
 

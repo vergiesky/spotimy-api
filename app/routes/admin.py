@@ -219,7 +219,7 @@ def update_music(current_user, music_id):
     except ValueError:
         return jsonify({"error": "Invalid music id"}), 400
 
-    music = Music.query.get(music_uuid)
+    music = db.session.get(Music, music_uuid)
 
     if not music:
         return jsonify({"error": "Music not found"}), 404
@@ -279,23 +279,29 @@ def delete_music(current_user, music_id):
     except ValueError:
         return jsonify({"error": "Invalid music id"}), 400
 
-    music = Music.query.get(music_uuid)
+    music = db.session.get(Music, music_uuid)
 
     if not music:
         return jsonify({"error": "Music not found"}), 404
 
     audio_path = music.audio_path
 
+    # Hapus data di database dulu. File audio baru dihapus setelah commit berhasil,
+    # supaya tidak ada data musik yang menunjuk ke file yang sudah hilang.
     try:
-        if audio_path:
-            delete_file(audio_path)
+        db.session.delete(music)
+        db.session.commit()
     except Exception:
-        current_app.logger.exception("Failed to delete audio file")
+        db.session.rollback()
+        current_app.logger.exception("Failed to delete music")
 
-        return jsonify({"error": "Failed to delete audio file"}), 500
+        return jsonify({"error": "Failed to delete music"}), 500
 
-    db.session.delete(music)
-    db.session.commit()
+    if audio_path:
+        try:
+            delete_file(audio_path)
+        except Exception:
+            current_app.logger.exception("Failed to delete audio file %s", audio_path)
 
     return jsonify({"message": "Music deleted successfully"}), 200
 
@@ -335,7 +341,7 @@ def update_role(current_user, user_id):
     except ValueError:
         return jsonify({"error": "Invalid user id"}), 400
 
-    user = User.query.get(user_uuid)
+    user = db.session.get(User, user_uuid)
 
     if not user:
         return jsonify({"error": "User not found"}), 404
@@ -368,7 +374,7 @@ def delete_user(current_user, user_id):
     except ValueError:
         return jsonify({"error": "Invalid user id"}), 400
 
-    user = User.query.get(user_uuid)
+    user = db.session.get(User, user_uuid)
 
     if not user:
         return jsonify({"error": "User not found"}), 404
