@@ -35,12 +35,16 @@ class Playlist(db.Model):
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
 
-    def to_public_dict(self):
+    def to_public_dict(self, total_songs=None):
+        # total_songs bisa diisi dari query agregat agar tidak memicu query tambahan per playlist
+        if total_songs is None:
+            total_songs = len(self.songs)
+
         return {
             "id": str(self.id),
             "name": self.name,
             "cover_path": self.cover_path,
-            "total_songs": len(self.songs),
+            "total_songs": total_songs,
         }
 
     def __repr__(self):

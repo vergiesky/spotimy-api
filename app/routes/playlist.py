@@ -12,39 +12,76 @@ from app.services.storage import create_signed_url, delete_file, upload_file
 playlist_bp = Blueprint("playlist", __name__)
 
 
-def _playlist_response(playlist):
-    data = playlist.to_public_dict()
+def _managed_cover_prefix(playlist_id):
+    return f"playlist-covers/{playlist_id}/"
+
+
+def _is_managed_playlist_cover(path, playlist_id):
+    # Hanya cover yang diupload server untuk playlist ini yang boleh di-sign atau dihapus.
+    # Ini mencegah user menunjuk file lain di bucket (misalnya audio atau cover milik user lain).
+    return bool(path) and path.startswith(_managed_cover_prefix(playlist_id)) and ".." not in path
+
+
+def _playlist_response(playlist, total_songs=None):
+    data = playlist.to_public_dict(total_songs=total_songs)
     cover_path = data.get("cover_path")
 
-    if cover_path and not cover_path.startswith(("http://", "https://")):
-        data["cover_path"] = create_signed_url(cover_path) or cover_path
+    if not cover_path or cover_path.startswith(("http://", "https://")):
+        return data
+
+    if _is_managed_playlist_cover(cover_path, playlist.id):
+        data["cover_path"] = create_signed_url(cover_path)
+    else:
+        data["cover_path"] = None
 
     return data
 
 
-def _is_managed_playlist_cover(path):
-    return bool(path) and path.startswith("playlist-covers/")
+def _playlist_songs(playlist):
+    return (
+        db.session.query(Music)
+        .join(PlaylistMusic, PlaylistMusic.music_id == Music.id)
+        .filter(PlaylistMusic.playlist_id == playlist.id)
+        .order_by(PlaylistMusic.position.asc(), PlaylistMusic.added_at.asc())
+        .all()
+    )
 
 
 @playlist_bp.get("")
 @token_required
 def list_playlists(current_user):
-    playlists = Playlist.query.filter_by(user_id=current_user.id).order_by(Playlist.name.asc()).all()
+    # Hitung jumlah lagu dalam satu query (menghindari N+1 query dari playlist.songs)
+    song_count = (
+        db.session.query(PlaylistMusic.playlist_id, db.func.count(PlaylistMusic.music_id).label("total"))
+        .group_by(PlaylistMusic.playlist_id)
+        .subquery()
+    )
 
-    return jsonify({"playlists": [_playlist_response(playlist) for playlist in playlists]}), 200
+    rows = (
+        db.session.query(Playlist, db.func.coalesce(song_count.c.total, 0))
+        .outerjoin(song_count, song_count.c.playlist_id == Playlist.id)
+        .filter(Playlist.user_id == current_user.id)
+        .order_by(Playlist.name.asc())
+        .all()
+    )
+
+    return jsonify({
+        "playlists": [_playlist_response(playlist, total_songs=total) for playlist, total in rows]
+    }), 200
 
 @playlist_bp.post("")
 @token_required
 def create_playlist(current_user):
     data = request.get_json(silent=True) or {}
 
-    name = (data.get("name") or "").strip()
-    cover_path = (data.get("cover_path") or "").strip() or None
+    if "cover_path" in data:
+        return jsonify({"error": "Upload a cover with PATCH /playlists/<playlist_id> using the cover field"}), 400
 
-    if not name:
-        return jsonify({"error": "Playlist name is required"}), 400
+    name = data.get("name")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 255:
+        return jsonify({"error": "Name must contain 1-255 characters"}), 400
 
-    playlist = Playlist(user_id=current_user.id, name=name, cover_path=cover_path)
+    playlist = Playlist(user_id=current_user.id, name=name.strip())
 
     db.session.add(playlist)
     db.session.commit()
@@ -70,16 +107,10 @@ def get_playlist_detail(current_user, playlist_id):
     if not playlist:
         return jsonify({"error": "Playlist not found"}), 404
 
-    playlist_songs = (
-        db.session.query(Music)
-        .join(PlaylistMusic, PlaylistMusic.music_id == Music.id)
-        .filter(PlaylistMusic.playlist_id == playlist.id)
-        .order_by(PlaylistMusic.position.asc(), PlaylistMusic.added_at.asc())
-        .all()
-    )
+    playlist_songs = _playlist_songs(playlist)
 
     return jsonify({
-        "playlist": _playlist_response(playlist),
+        "playlist": _playlist_response(playlist, total_songs=len(playlist_songs)),
         "songs": [song.to_public_dict() for song in playlist_songs]
     }), 200
 
@@ -107,7 +138,7 @@ def add_song_to_playlist(current_user, playlist_id):
     if not playlist:
         return jsonify({"error": "Playlist not found"}), 404
 
-    song = Music.query.get(music_uuid)
+    song = db.session.get(Music, music_uuid)
 
     if not song:
         return jsonify({"error": "Music not found"}), 404
@@ -189,7 +220,7 @@ def remove_song_from_playlist(current_user, playlist_id, music_id):
     if not playlist:
         return jsonify({"error": "Playlist not found"}), 404
     
-    song = Music.query.get(music_uuid)
+    song = db.session.get(Music, music_uuid)
 
     if not song:
         return jsonify({"error": "Music not found"}), 404
@@ -223,11 +254,12 @@ def delete_playlist(current_user, playlist_id):
         return jsonify({"error": "Playlist not found"}), 404
 
     cover_path = playlist.cover_path
+    deleted_playlist_id = playlist.id
 
     db.session.delete(playlist)
     db.session.commit()
 
-    if _is_managed_playlist_cover(cover_path):
+    if _is_managed_playlist_cover(cover_path, deleted_playlist_id):
         try:
             delete_file(cover_path)
         except Exception:
@@ -311,7 +343,7 @@ def update_playlist(current_user, playlist_id):
                 current_app.logger.exception("Failed to clean up uploaded cover")
         return jsonify({"error": "Failed to update playlist"}), 500
 
-    if uploaded_path and _is_managed_playlist_cover(old_cover_path):
+    if uploaded_path and _is_managed_playlist_cover(old_cover_path, playlist.id):
         try:
             delete_file(old_cover_path)
         except Exception:
@@ -341,8 +373,11 @@ def reorder_playlist_songs(current_user, playlist_id):
     data = request.get_json(silent=True) or {}
     music_ids = data.get("music_ids") or []
 
-    if not isinstance(music_ids, list):
-        return jsonify({"error": "music_ids must be a list"}), 400
+    if not isinstance(music_ids, list) or not all(isinstance(item, str) for item in music_ids):
+        return jsonify({"error": "music_ids must be a list of strings"}), 400
+
+    if len(music_ids) != len(set(music_ids)):
+        return jsonify({"error": "music_ids must not contain duplicates"}), 400
 
     playlist_music_items = PlaylistMusic.query.filter_by(
         playlist_id=playlist.id
@@ -361,16 +396,10 @@ def reorder_playlist_songs(current_user, playlist_id):
 
     db.session.commit()
 
-    playlist_songs = (
-        db.session.query(Music)
-        .join(PlaylistMusic, PlaylistMusic.music_id == Music.id)
-        .filter(PlaylistMusic.playlist_id == playlist.id)
-        .order_by(PlaylistMusic.position.asc(), PlaylistMusic.added_at.asc())
-        .all()
-    )
+    playlist_songs = _playlist_songs(playlist)
 
     return jsonify({
         "message": "Playlist songs reordered successfully",
-        "playlist": _playlist_response(playlist),
+        "playlist": _playlist_response(playlist, total_songs=len(playlist_songs)),
         "songs": [song.to_public_dict() for song in playlist_songs]
     }), 200
