@@ -27,7 +27,6 @@ Request body:
 ```json
 {
   "username": "test",
-  "email": "test@example.com",
   "password": "password123"
 }
 ```
@@ -41,7 +40,6 @@ Success response:
   "user": {
     "id": "user-id",
     "username": "test",
-    "email": "test@example.com",
     "role": "user"
   }
 }
@@ -57,7 +55,7 @@ Request body:
 
 ```json
 {
-  "username_or_email": "test@example.com",
+  "username": "test",
   "password": "password123"
 }
 ```
@@ -71,7 +69,6 @@ Success response:
   "user": {
     "id": "user-id",
     "username": "test",
-    "email": "test@example.com",
     "role": "user"
   }
 }
@@ -96,7 +93,6 @@ Success response:
   "user": {
     "id": "user-id",
     "username": "test",
-    "email": "test@example.com",
     "role": "user"
   }
 }
@@ -687,7 +683,6 @@ Success response:
     {
       "id": "user-id",
       "username": "test",
-      "email": "test@example.com",
       "role": "user",
       "created_at": "2026-08-16T10:00:00+00:00",
       "updated_at": "2026-08-16T10:00:00+00:00"
@@ -734,7 +729,6 @@ Success response:
   "user": {
     "id": "user-id",
     "username": "test",
-    "email": "test@example.com",
     "role": "admin",
     "created_at": "2026-08-16T10:00:00+00:00",
     "updated_at": "2026-08-16T10:10:00+00:00"
@@ -868,7 +862,7 @@ Example:
 
 ```json
 {
-  "error": "Username or email already exists"
+  "error": "Username already exists"
 }
 ```
 

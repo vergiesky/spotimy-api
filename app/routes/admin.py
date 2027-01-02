@@ -313,12 +313,7 @@ def list_users(current_user):
     query = User.query
 
     if search:
-        query = query.filter(
-            db.or_(
-                User.username.ilike(f"%{search}%"),
-                User.email.ilike(f"%{search}%"),
-            )
-        )
+        query = query.filter(User.username.ilike(f"%{search}%"))
 
     page, limit = get_pagination_params()
 
