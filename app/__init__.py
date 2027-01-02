@@ -25,6 +25,10 @@ def create_app(config_class=Config):
     from app.routes.playlist import playlist_bp
     app.register_blueprint(playlist_bp, url_prefix="/api/playlists")
 
+    # Blueprint search history
+    from app.routes.search_history import search_history_bp
+    app.register_blueprint(search_history_bp, url_prefix="/api/search-history")
+
     # Blueprint admin
     from app.routes.admin import admin_bp
     app.register_blueprint(admin_bp, url_prefix="/api/admin")

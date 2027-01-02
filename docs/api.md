@@ -506,6 +506,66 @@ Signed URL bersifat sementara dan bisa berubah saat data playlist diminta ulang.
 Client cukup memakai nilai cover_path dari response sebagai image URL.
 ```
 
+## Search History
+
+Semua endpoint search history membutuhkan token:
+
+```text
+Authorization: Bearer <token>
+```
+
+Setiap endpoint mengembalikan riwayat terbaru:
+
+```json
+{
+  "history": [
+    {
+      "id": "history-id",
+      "query": "artist name"
+    }
+  ]
+}
+```
+
+Notes:
+
+```text
+Riwayat diurutkan dari yang terbaru, maksimal 10 untuk setiap user.
+Kata yang sama hanya disimpan sekali, tanpa membedakan huruf besar dan kecil.
+```
+
+### List Search History
+
+```http
+GET /search-history
+```
+
+### Add Search History
+
+```http
+POST /search-history
+```
+
+Request body:
+
+```json
+{
+  "query": "artist name"
+}
+```
+
+### Delete Search History
+
+```http
+DELETE /search-history/<history_id>
+```
+
+### Clear Search History
+
+```http
+DELETE /search-history
+```
+
 ## Admin Music
 
 Endpoint untuk admin atau superadmin mengelola data musik.

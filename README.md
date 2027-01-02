@@ -16,6 +16,7 @@ Spotimy API adalah backend untuk aplikasi music streaming Spotimy. Backend ini m
 - Role-based access untuk `user`, `admin`, dan `superadmin`.
 - Music library API untuk list, search, detail, dan stream URL.
 - Playlist management untuk membuat dan mengelola playlist user.
+- Riwayat pencarian untuk setiap user.
 - Admin music management untuk import, edit, dan hapus musik.
 - Superadmin user management untuk mengelola user dan role.
 - Supabase Storage integration untuk audio dan cover image.
