@@ -317,7 +317,7 @@ def list_users(current_user):
 
     page, limit = get_pagination_params()
 
-    pagination = query.order_by(User.created_at.desc()).paginate(
+    pagination = query.order_by(User.created_at.desc(), User.id.asc()).paginate(
         page=page,
         per_page=limit,
         error_out=False,
