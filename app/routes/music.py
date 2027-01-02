@@ -24,7 +24,7 @@ def list_music():
 
     page, limit = get_pagination_params()
 
-    pagination = query.order_by(Music.title.asc()).paginate(
+    pagination = query.order_by(Music.title.asc(), Music.id.asc()).paginate(
         page=page,
         per_page=limit,
         error_out=False,
