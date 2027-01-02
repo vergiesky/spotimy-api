@@ -15,7 +15,8 @@ class User(db.Model):
 
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     username = db.Column(db.String(255), unique=True, nullable=False)
-    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    # Tidak dipakai lagi. Kolomnya disimpan agar data lama tidak hilang
+    email = db.Column(db.String(255), unique=True, nullable=True, index=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.Enum(UserRole), default=UserRole.USER, nullable=False)
     # lambda karena fungsi tersebut dipanggil ketika data dibuat, bukan ketika aplikasi pertama kali dijalankan
@@ -41,7 +42,6 @@ class User(db.Model):
         return {
             "id": str(self.id),
             "username": self.username,
-            "email": self.email,
             "role": self.role.value,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
@@ -51,9 +51,8 @@ class User(db.Model):
         return{
             "id": str(self.id),
             "username": self.username,
-            "email": self.email,
             "role": self.role.value,
         }
     
     def __repr__(self):
-        return f"<User {self.email}>"
+        return f"<User {self.username}>"

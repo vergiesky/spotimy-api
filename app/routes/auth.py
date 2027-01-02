@@ -14,7 +14,6 @@ auth_bp = Blueprint("auth", __name__)
 def create_access_token(user):
     payload = {
         "sub": str(user.id),
-        "email": user.email,
         "role": user.role.value,
         "iat": datetime.now(timezone.utc),
         "exp": datetime.now(timezone.utc) + timedelta(days=7),
@@ -83,23 +82,20 @@ def register():
     data = request.get_json(silent=True) or {}
 
     username = (data.get("username") or "").strip().lower()
-    email = (data.get("email") or "").strip().lower()
     password = data.get("password") or ""
 
-    if not username or not email or not password:
-        return jsonify({"error": "Username, email, and password are required"}), 400
+    if not username or not password:
+        return jsonify({"error": "Username and password are required"}), 400
     
     if len(password) < 8:
         return jsonify({"error": "Password must be at least 8 characters"}), 400
     
-    existing_user = User.query.filter(
-        (User.email == email) | (User.username == username)
-    ).first()
+    existing_user = User.query.filter_by(username=username).first()
 
     if existing_user:
-        return jsonify({"error": "Username or email already exists"}), 409
+        return jsonify({"error": "Username already exists"}), 409
 
-    user = User(username=username, email=email)
+    user = User(username=username)
     user.set_password(password)
 
     db.session.add(user)
@@ -109,7 +105,7 @@ def register():
     except IntegrityError:
         # Dua request register bersamaan bisa lolos pengecekan di atas
         db.session.rollback()
-        return jsonify({"error": "Username or email already exists"}), 409
+        return jsonify({"error": "Username already exists"}), 409
 
     token = create_access_token(user)
 
@@ -123,16 +119,16 @@ def register():
 def login():
     data = request.get_json(silent=True) or {}
 
-    username_or_email = (data.get("username_or_email") or "").strip().lower()
+    username = (data.get("username") or "").strip().lower()
     password = data.get("password") or ""
 
-    if not username_or_email or not password:
-        return jsonify({"error": "Username or email and password are required"}), 400
+    if not username or not password:
+        return jsonify({"error": "Username and password are required"}), 400
     
-    user = User.query.filter((User.username == username_or_email) | (User.email == username_or_email)).first()
+    user = User.query.filter_by(username=username).first()
 
     if not user or not user.check_password(password):
-        return jsonify({"error": "Invalid username, email or password"}), 401
+        return jsonify({"error": "Invalid username or password"}), 401
     
     token = create_access_token(user)
 
